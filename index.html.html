@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grade 6B FC</title>
+<style>
+/* ===== GLOBAL ===== */
+body{margin:0;font-family:Arial,sans-serif;background:#0a0f1f;color:#e6f1ff;}
+.hidden{display:none;}
+button{cursor:pointer;background:none;border:none;color:white;}
+input,textarea,select{background:#020617;color:white;border:1px solid #333;border-radius:4px;padding:5px;}
+textarea{width:100%;resize:none;overflow:hidden;}
+.icon{cursor:pointer;margin:0 4px;}
+header{padding:10px;font-weight:bold;display:flex;align-items:center;gap:8px;}
+.container{width:95%;margin:auto;overflow-x:auto;}
+.tabs{display:flex;gap:15px;margin-bottom:8px;flex-wrap:wrap;}
+.tab{cursor:pointer;color:#aaa;padding:4px 8px;border-radius:4px;}
+.tab.active{background:#00ff9c;color:black;}
+.list-header,.row{display:grid;grid-template-columns:40px 140px 70px repeat(6,50px) 50px 40px 40px 40px 130px;gap:6px;align-items:center;min-width:1100px;}
+.list-header{color:#00ff9c;border-bottom:1px solid #333;padding-bottom:6px;}
+.row{background:#111827;border-radius:6px;padding:6px;margin-top:6px;}
+.commentSection{margin-top:10px;background:#020617;padding:10px;border-radius:10px;}
+.comment{border-bottom:1px solid #333;padding:6px 0;}
+.commentSmall{font-size:12px;color:#aaa;}
+.likeBtn,.dislikeBtn{cursor:pointer;margin-left:6px;color:#00ff9c;}
+#statPage{width:95%;margin:auto;background:#020617;padding:20px;border-radius:12px;margin-top:15px;}
+.backBtn{margin-bottom:10px;color:#00ff9c;cursor:pointer;display:inline-block;}
+.topStatRow{display:flex;align-items:center;gap:15px;flex-wrap:wrap;}
+.photoWrapper{position:relative;width:140px;}
+.photo{width:140px;height:140px;object-fit:cover;border-radius:10px;border:1px solid #333;}
+#removePhotoBtn{position:absolute;top:0;right:0;width:28px;height:28px;background:#ff4d4d;color:white;font-weight:bold;border:none;border-radius:50%;cursor:pointer;line-height:26px;text-align:center;display:none;}
+.ovrDisplay{font-size:48px;color:#00ff9c;font-weight:bold;}
+.statGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;text-align:center;margin-top:10px;}
+.statBox{background:#111827;padding:10px;border-radius:8px;font-size:16px;}
+.statTitle{font-size:12px;color:#00ff9c;}
+.summaryBox{background:#111827;padding:10px;border-radius:8px;margin-top:10px;}
+.trait,.badge{display:inline-block;background:#111827;border:1px solid #00ff9c;padding:4px 8px;border-radius:20px;margin:3px;font-size:13px;cursor:pointer;}
+.selected{background:#00ff9c;color:black;border-color:#00ff9c;}
+@media (max-width:768px){
+.list-header,.row{grid-template-columns:30px 100px 60px repeat(6,45px) 50px 35px 35px 35px 120px;min-width:900px;}
+.topStatRow{flex-direction:column;align-items:center;}
+.ovrDisplay{font-size:36px;}
+input,textarea,select{font-size:14px;}
+}
+</style>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+</head>
+<body>
+<header>
+<span id="viewerDisplay"></span>
+<span class="icon" onclick="editName()">✏️</span>
+</header>
+
+<div id="listView" class="container">
+<div class="tabs">
+<div class="tab active" data-list="all" onclick="switchList('all')">All-Time</div>
+<div class="tab" data-list="weekly" onclick="switchList('weekly')">Weekly</div>
+<div class="tab" data-list="monthly" onclick="switchList('monthly')">Monthly</div>
+</div>
+
+<div id="addPlayerBox" class="hidden">
+<input id="newName" placeholder="New player name">
+<button onclick="addPlayer()">Add Player</button>
+</div>
+
+<div class="list-header">
+<div>#</div><div>Name</div><div>Pos</div>
+<div>PAC</div><div>SHO</div><div>PAS</div>
+<div>DRI</div><div>DEF</div><div>PHY</div>
+<div>OVR</div><div>G</div><div>A</div><div>S</div>
+<div>Actions</div>
+</div>
+<div id="rows"></div>
+
+<div class="commentSection">
+<h3>Comments</h3>
+<div id="comList"></div>
+<textarea id="cinput" placeholder="Write a comment..." oninput="autoGrow(this)"></textarea>
+<button onclick="addComment()">Send</button>
+</div>
+</div>
+
+<div id="statPage" class="hidden">
+<div class="backBtn" onclick="closeStats()">⬅ Back to list</div>
+<div class="topStatRow">
+<div class="photoWrapper">
+<img id="playerPhoto" class="photo">
+<input type="file" id="photoInput" class="hidden" accept="image/*" onchange="uploadPhoto()">
+<button id="removePhotoBtn" onclick="removePhoto()">×</button>
+</div>
+<div>
+<h2 id="statName"></h2>
+<div class="ovrDisplay" id="sOVR"></div>
+<p id="statPos"></p>
+</div>
+</div>
+
+<div class="statGrid">
+<div class="statBox"><div class="statTitle">PAC</div><input id="sPAC" type="number" onchange="editStat('PAC')"></div>
+<div class="statBox"><div class="statTitle">SHO</div><input id="sSHO" type="number" onchange="editStat('SHO')"></div>
+<div class="statBox"><div class="statTitle">PAS</div><input id="sPAS" type="number" onchange="editStat('PAS')"></div>
+<div class="statBox"><div class="statTitle">DRI</div><input id="sDRI" type="number" onchange="editStat('DRI')"></div>
+<div class="statBox"><div class="statTitle">DEF</div><input id="sDEF" type="number" onchange="editStat('DEF')"></div>
+<div class="statBox"><div class="statTitle">PHY</div><input id="sPHY" type="number" onchange="editStat('PHY')"></div>
+</div>
+
+<div class="statGrid">
+<div class="statBox"><div class="statTitle">G</div><input id="sG" type="number" onchange="editMatch('G')"></div>
+<div class="statBox"><div class="statTitle">A</div><input id="sA" type="number" onchange="editMatch('A')"></div>
+<div class="statBox"><div class="statTitle">S</div><input id="sS" type="number" onchange="editMatch('S')"></div>
+</div>
+
+<div class="summaryBox"><b>Traits</b><br><div id="traitList"></div></div>
+<div class="summaryBox"><b>Badges</b><br><div id="badgeList"></div></div>
+<div class="summaryBox"><b>Summary</b><textarea id="summaryInput" oninput="saveSummary()"></textarea></div>
+
+<div class="commentSection">
+<h3>Player Comments</h3>
+<div id="playerComList"></div>
+<textarea id="playerCinput" placeholder="Write a comment..." oninput="autoGrow(this)"></textarea>
+<button onclick="addPlayerComment()">Send</button>
+</div>
+
+<script>
+// ---------------- FIREBASE ----------------
+firebase.initializeApp({apiKey:"AIzaSyChnbChMZIfxHm8bCBvaITlrfEDWZV5cmA",databaseURL:"https://list-3717a-default-rtdb.firebaseio.com"});
+const db=firebase.database();
+
+// ---------------- VIEWER/ADMIN ----------------
+let viewer=false; while(!viewer){if(prompt("Enter viewer code:")=="Grade6B") viewer=true;}
+let displayName=localStorage.getItem("viewerName")||prompt("Enter your display name:");
+localStorage.setItem("viewerName",displayName);
+viewerDisplay.innerText=displayName;
+const isAdmin=prompt("Admin code (optional)")==="ahmed ghazy"; if(isAdmin)addPlayerBox.classList.remove("hidden");
+
+// ---------------- DATA ----------------
+let lists={all:[],weekly:[],monthly:[]};
+let comments={all:[],weekly:[],monthly:[]};
+let activeList="all"; let currentPlayer=null;
+const allTraits=["Fast","Leader","Playmaker","Dribbler","Defensive Mind","Strong","Vision","Speedster","Tactician","Finisher","Aggressive","Creative"];
+const allBadges=["Captain","Finisher","Playmaker","Iron Man","Wall","Assist King","Hat-trick Hero","Set Piece","Penalty","Golden Boot","Top Scorer","Speed Demon","MVP","Legend"];
+
+// ---------------- UTILS ----------------
+function autoGrow(t){t.style.height="auto";t.style.height=t.scrollHeight+"px";}
+function ovr(p){const s=p.stats; return Math.round((s.PAC+s.SHO+s.PAS+s.DRI+s.DEF+s.PHY)/6);}
+function save(){ db.ref("lists").set(lists); db.ref("comments").set(comments);}
+
+// ---------------- LIST FUNCTIONS ----------------
+function switchList(list){activeList=list;document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));document.querySelector(`.tab[data-list='${list}']`).classList.add("active");renderList();renderComments();}
+function renderList(){const rows=document.getElementById("rows");rows.innerHTML="";lists[activeList].forEach((p,i)=>{if(!p[activeList])p[activeList]={G:0,A:0,S:0};const G=p[activeList].G,A=p[activeList].A,S=p[activeList].S,o=ovr(p);rows.innerHTML+=`<div class="row"><div>${i+1}</div><input value="${p.name}" ${!isAdmin?"readonly":""} onchange="lists[activeList][${i}].name=this.value;save();renderList()"><select ${!isAdmin?"disabled":""} onchange="lists[activeList][${i}].pos=this.value;save();renderList()">${["GK","CB","LB","RB","CDM","CM","CAM","LW","RW","ST"].map(x=>`<option ${x===p.pos?"selected":""}>${x}</option>`).join("")}</select>${["PAC","SHO","PAS","DRI","DEF","PHY"].map(s=>`<input type="number" value="${p.stats[s]}" max="99" ${!isAdmin?"readonly":""} onchange="lists[activeList][${i}].stats['${s}']=Math.min(99,+this.value);save();renderList()">`).join("")}<div>${o}</div><input type="number" value="${G}" onchange="lists[activeList][${i}]['${activeList}'].G=Math.min(99,+this.value);save();renderList()"><input type="number" value="${A}" onchange="lists[activeList][${i}]['${activeList}'].A=Math.min(99,+this.value);save();renderList()"><input type="number" value="${S}" onchange="lists[activeList][${i}]['${activeList}'].S=Math.min(99,+this.value);save();renderList()"><div><span class="icon" onclick="openStats(${i})">👁️</span>${isAdmin?`<span class="icon" onclick="moveUp(${i})">⬆️</span><span class="icon" onclick="moveDown(${i})">⬇️</span><span class="icon" onclick="delPlayer(${i})">🗑️</span>`:""}</div></div>`;});}
+function addPlayer(){if(!isAdmin)return;const name=document.getElementById("newName").value.trim();if(!name)return;const newPlayer={name,pos:"ST",stats:{PAC:50,SHO:50,PAS:50,DRI:50,DEF:50,PHY:50},all:{G:0,A:0,S:0},weekly:{G:0,A:0,S:0},monthly:{G:0,A:0,S:0},summary:"",traits:[],badges:[],photo:"",comments:[]};lists[activeList].push(newPlayer);document.getElementById("newName").value="";save();renderList();}
+function delPlayer(i){if(!isAdmin)return;lists[activeList].splice(i,1);save();renderList();}
+function moveUp(i){if(!isAdmin||i===0)return;[lists[activeList][i-1],lists[activeList][i]]=[lists[activeList][i],lists[activeList][i-1]];save();renderList();}
+function moveDown(i){if(!isAdmin||i===lists[activeList].length-1)return;[lists[activeList][i+1],lists[activeList][i]]=[lists[activeList][i],lists[activeList][i+1]];save();renderList();}
+// ---------------- EDIT NAME ----------------
+function editName(){const n=prompt("Change display name:",displayName);if(n){displayName=n;localStorage.setItem("viewerName",displayName);viewerDisplay.innerText=displayName;}}
+
+// ---------------- STAT PAGE ----------------
+function openStats(i){
+    currentPlayer=i;
+    listView.classList.add("hidden");
+    statPage.classList.remove("hidden");
+    const p=lists[activeList][i];
+    statName.innerText=p.name;
+    statPos.innerText="Position: "+p.pos;
+    playerPhoto.src=p.photo||"";
+    removePhotoBtn.style.display=p.photo?"block":"none";
+    sPAC.value=p.stats.PAC;sSHO.value=p.stats.SHO;sPAS.value=p.stats.PAS;sDRI.value=p.stats.DRI;sDEF.value=p.stats.DEF;sPHY.value=p.stats.PHY;
+    sG.value=p[activeList].G;sA.value=p[activeList].A;sS.value=p[activeList].S;
+    sOVR.innerText=ovr(p);
+    summaryInput.value=p.summary;
+    renderTraits();
+    renderBadges();
+    renderPlayerComments();
+}
+function closeStats(){statPage.classList.add("hidden");listView.classList.remove("hidden");}
+
+// ---------------- PHOTO ----------------
+function uploadPhoto(){const f=photoInput.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{lists[activeList][currentPlayer].photo=e.target.result;save();openStats(currentPlayer);};r.readAsDataURL(f);}
+function removePhoto(){lists[activeList][currentPlayer].photo="";save();openStats(currentPlayer);}
+
+// ---------------- STATS ----------------
+function editStat(stat){lists[activeList][currentPlayer].stats[stat]=Math.min(99,+document.getElementById("s"+stat).value);save();sOVR.innerText=ovr(lists[activeList][currentPlayer]);renderList();}
+function editMatch(stat){lists[activeList][currentPlayer][activeList][stat]=Math.min(99,+document.getElementById("s"+stat).value);save();renderList();}
+function saveSummary(){lists[activeList][currentPlayer].summary=summaryInput.value;save();}
+
+// ---------------- TRAITS/BADGES ----------------
+function renderTraits(){traitList.innerHTML="";allTraits.forEach(tr=>{const sel=lists[activeList][currentPlayer].traits.includes(tr)?'selected':'';traitList.innerHTML+=`<span class="trait ${isAdmin?sel:''}" ${isAdmin?`onclick="toggleTrait('${tr}')"`:""}>${tr}</span>`;});}
+function toggleTrait(tr){const t=lists[activeList][currentPlayer].traits;t.includes(tr)?t.splice(t.indexOf(tr),1):t.push(tr);renderTraits();}
+function renderBadges(){badgeList.innerHTML="";allBadges.forEach(bd=>{const sel=lists[activeList][currentPlayer].badges.includes(bd)?'selected':'';badgeList.innerHTML+=`<span class="badge ${isAdmin?sel:''}" ${isAdmin?`onclick="toggleBadge('${bd}')"`:""}>${bd}</span>`;});}
+function toggleBadge(bd){const t=lists[activeList][currentPlayer].badges;t.includes(bd)?t.splice(t.indexOf(bd),1):t.push(bd);renderBadges();}
+
+// ---------------- LIST COMMENTS ----------------
+function renderComments(){comList.innerHTML="";const cList=comments[activeList]||[];cList.forEach((c,i)=>{comList.innerHTML+=`<div class="comment"><small class="commentSmall">${c.author} • ${c.time}</small><br>${c.text}${isAdmin||c.author===displayName?`<span class="icon" onclick="delComment(${i})">🗑️</span>`:""}</div>`;});}
+function addComment(){const txt=cinput.value.trim();if(!txt)return;if(!comments[activeList])comments[activeList]=[];comments[activeList].push({author:displayName,text:txt,time:new Date().toLocaleString(),likes:0,dislikes:0});cinput.value="";autoGrow(cinput);save();renderComments();}
+function delComment(i){comments[activeList].splice(i,1);save();renderComments();}
+
+// ---------------- PLAYER COMMENTS ----------------
+function renderPlayerComments(){playerComList.innerHTML="";const cList=lists[activeList][currentPlayer].comments||[];cList.forEach((c,i)=>{playerComList.innerHTML+=`<div class="comment"><small class="commentSmall">${c.author} • ${c.time}</small><br>${c.text} <span class="likeBtn" onclick="likePlayerComment(${i})">👍 ${c.likes||0}</span><span class="dislikeBtn" onclick="dislikePlayerComment(${i})">👎 ${c.dislikes||0}</span>${isAdmin||c.author===displayName?`<span class="icon" onclick="delPlayerComment(${i})">🗑️</span>`:""}</div>`;});}
+function addPlayerComment(){const txt=playerCinput.value.trim();if(!txt)return;lists[activeList][currentPlayer].comments.push({author:displayName,text:txt,time:new Date().toLocaleString(),likes:0,dislikes:0});playerCinput.value="";save();renderPlayerComments();}
+function likePlayerComment(i){lists[activeList][currentPlayer].comments[i].likes++;save();renderPlayerComments();}
+function dislikePlayerComment(i){lists[activeList][currentPlayer].comments[i].dislikes++;save();renderPlayerComments();}
+function delPlayerComment(i){lists[activeList][currentPlayer].comments.splice(i,1);save();renderPlayerComments();}
+
+// ---------------- AUTO RESET WEEKLY/MONTHLY ----------------
+const resetRef=db.ref("resets");
+function resetStatsIfNeeded(){
+    resetRef.once("value").then(snapshot=>{
+        const data=snapshot.val()||{};
+        const now=new Date();
+        const lastWeekly=new Date(data.lastWeekly||0);
+        const lastMonthly=new Date(data.lastMonthly||0);
+        const today=now.getDay();
+        const wednesday=3;
+        const isNewWeek=today===wednesday && (lastWeekly.getWeekNumber()!==now.getWeekNumber());
+        const isNewMonth=now.getDate()===1 && lastMonthly.getMonth()!==now.getMonth();
+        if(isNewWeek){lists.weekly.forEach(p=>{p.weekly.G=0;p.weekly.A=0;p.weekly.S=0;});data.lastWeekly=now.toISOString();}
+        if(isNewMonth){lists.monthly.forEach(p=>{p.monthly.G=0;p.monthly.A=0;p.monthly.S=0;});data.lastMonthly=now.toISOString();}
+        resetRef.set(data);save();renderList();
+    });
+}
+Date.prototype.getWeekNumber=function(){const d=new Date(Date.UTC(this.getFullYear(),this.getMonth(),this.getDate()));const dayNum=d.getUTCDay()||7;d.setUTCDate(d.getUTCDate()+4-dayNum);const yearStart=new Date(Date.UTC(d.getUTCFullYear(),0,1));return Math.ceil((((d-yearStart)/86400000)+1)/7);};
+resetStatsIfNeeded();
+setInterval(resetStatsIfNeeded,1000*60*60);
+
+// ---------------- INIT ----------------
+renderList();
+renderComments();
+</script>
+</body>
+</html>
+
